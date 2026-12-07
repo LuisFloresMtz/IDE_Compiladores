@@ -1,0 +1,22 @@
+main() {
+    float monto, pagar;
+    cin >> monto;
+    if (monto < 500) then
+        pagar = monto;
+    else
+        if (monto <= 1000) then
+            pagar = monto * 0.95;
+        else
+            if (monto <= 7000) then
+                pagar = monto * 0.89;
+            else
+                if (monto <= 15000) then
+                    pagar = monto * 0.82;
+                else
+                    pagar = monto * 0.75;
+                end;
+            end;
+        end;
+    end;
+    cout << "A pagar: " << pagar;
+}

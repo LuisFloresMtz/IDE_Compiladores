@@ -1,0 +1,26 @@
+main() {
+    int v, c1, c2, c3, c4, total;
+    float p;
+    c1 = 0; c2 = 0; c3 = 0; c4 = 0;
+    cin >> v;
+    while (v != 0) {
+        if (v == 1) then c1++; else
+        if (v == 2) then c2++; else
+        if (v == 3) then c3++; else
+        if (v == 4) then c4++; end; end; end; end;
+        cin >> v;
+    }
+    total = c1 + c2 + c3 + c4;
+    cout << "Candidato 1: " << c1;
+    p = c1 * 100.0 / total;
+    cout << "Porcentaje 1: " << p;
+    cout << "Candidato 2: " << c2;
+    p = c2 * 100.0 / total;
+    cout << "Porcentaje 2: " << p;
+    cout << "Candidato 3: " << c3;
+    p = c3 * 100.0 / total;
+    cout << "Porcentaje 3: " << p;
+    cout << "Candidato 4: " << c4;
+    p = c4 * 100.0 / total;
+    cout << "Porcentaje 4: " << p;
+}

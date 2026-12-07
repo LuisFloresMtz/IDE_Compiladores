@@ -1,0 +1,10 @@
+main() {
+    float radio, altura, area, volumen, pi;
+    pi = 3.1416;
+    cin >> radio;
+    cin >> altura;
+    volumen = pi * radio ^ 2 * altura;
+    area = 2 * pi * radio * altura;
+    cout << "Area: " << area;
+    cout << "Volumen: " << volumen;
+}

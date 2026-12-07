@@ -1,5 +1,6 @@
 from PySide6.QtWidgets import QMainWindow, QLabel, QFileDialog, QMessageBox, QTabWidget
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
+import os
 
 from editor.tab_editor import TabEditor
 from ui.panels import OutputPanels
@@ -14,6 +15,12 @@ from syntactic_analyzer.parser import parse_tokens
 from syntactic_analyzer.tree_view import SyntaxTreePanel
 from semantic_analyzer.semantic import analizar, volcar_arbol, formatear_errores
 from semantic_analyzer.annotated_tree_view import AnnotatedTreePanel
+from code_generator.compilar import compilar, rutas_salida
+from tm_simulator.tm import MaquinaTM, ErrorCarga, OK, ESPERA_ENTRADA, MENSAJES
+
+PROYECTO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PASOS_POR_TANDA = 200_000       # instrucciones TM por tanda (la UI no se congela)
+MAX_PASOS = 50_000_000          # tope para detectar ciclos infinitos
 
 TIPO_ES = {
     'KEYWORD':        'PALABRA RESERVADA',
@@ -105,6 +112,13 @@ class MainWindow(QMainWindow):
         self.setTabPosition(Qt.DockWidgetArea.RightDockWidgetArea,
                             QTabWidget.TabPosition.North)
         self.sem_panel.hide()    # oculto hasta el primer análisis semántico
+
+        # ── Ejecución en la TM ────────────────────────────────────────────────
+        self.tm = None
+        self._run_id = 0
+        self.output_panel.entrada_edit.returnPressed.connect(self._enviar_entrada)
+        self.output_panel.entrada_btn.clicked.connect(self._enviar_entrada)
+        self.output_panel.detener_btn.clicked.connect(lambda: self._detener_tm())
 
         # ── Status bar ────────────────────────────────────────────────────────
         self.cursor_label = QLabel("Ln 1, Col 1")
@@ -411,11 +425,198 @@ class MainWindow(QMainWindow):
             consola.setPlainText(traceback.format_exc())
             self._show_output(2)
 
+    # ── Generación de código TM ───────────────────────────────────────────────
+
+    def _show_widget(self, widget):
+        self.output_panel.show()
+        self.output_panel.raise_()
+        self.output_panel.tabs.setCurrentWidget(widget)
+
+    def _ruta_fuente(self):
+        """Ruta del programa de la pestaña actual. Si no está guardado, la
+        salida va a la carpeta «salida» del proyecto (ruta relativa al IDE)."""
+        titulo = self.tabeditor.tabs.tabText(self.tabeditor.tabs.currentIndex()) or "Nuevo.txt"
+        if self.current_file and os.path.basename(self.current_file) == titulo:
+            return self.current_file
+        carpeta = os.path.join(PROYECTO, "salida")
+        os.makedirs(carpeta, exist_ok=True)
+        return os.path.join(carpeta, titulo)
+
+    def _compilar_actual(self):
+        """Compila el texto ACTUAL del editor (todas las fases). Actualiza
+        árboles, tabla de símbolos, errores y las vistas de código.
+        Devuelve (resultado, ruta_tm) o (None, None) si no hay editor."""
+        panel = self.output_panel
+        editor = self.tabeditor.current_editor()
+        if not editor:
+            return None, None
+        ruta = self._ruta_fuente()
+        r = compilar(editor.toPlainText(), os.path.basename(ruta))
+
+        # Errores de todas las fases y subrayado en el editor
+        err_lines = r.errores_formateados()
+        panel.errores_output.setPlainText(
+            "\n".join(err_lines) if err_lines
+            else "Sin errores léxicos, sintácticos ni semánticos.")
+        markers = [(ln, col, f"léxico: {msg}") for msg, ln, col in r.lexicos]
+        markers += [(ln, col, msg) for msg, ln, col in r.sintacticos]
+        markers += [(ln, col, f"semántico: {msg}") for msg, ln, col in r.semanticos]
+        editor.set_error_markers(markers)
+
+        # Árbol validado y tabla de símbolos del programa recién compilado
+        panel.set_symbol_table(r.semantico.tabla.filas())
+        self.tree_panel.set_ast(r.ast, errores=r.sintacticos)
+        self.sem_panel.set_arbol(r.semantico.arbol, errores=r.semanticos)
+        self.tree_panel.show()
+        self.sem_panel.show()
+
+        ci = panel.tres_direcciones_output
+        ci.clear()
+        if not r.ok:
+            n = len(err_lines)
+            panel.clear_tm_code(f"✗ No se generó código TM: {n} error(es) en el análisis. "
+                                f"Ver pestaña Errores.")
+            panel.write(ci, f"✗ No se generó código: {n} error(es). Ver pestaña Errores.", "error")
+            self.statusBar().showMessage("Compilación con errores: no se generó código")
+            return r, None
+
+        ruta_tm, ruta_ci = rutas_salida(ruta)
+        with open(ruta_tm, "w", encoding="utf-8") as f:
+            f.write(r.codigo_tm)
+        with open(ruta_ci, "w", encoding="utf-8") as f:
+            f.write(r.codigo_ci)
+
+        instrucciones = r.emisor.instrucciones()
+        panel.set_tm_code(
+            instrucciones,
+            f"✓ {os.path.basename(ruta_tm)} · {len(instrucciones)} instrucciones TM · "
+            f"árbol validado sin errores · {ruta_tm}")
+        panel.write(ci, f"Código intermedio de tres direcciones · {ruta_ci}", "info")
+        panel.write(ci, "(salida didáctica: la TM ejecuta el archivo .tm, no este)", "dim")
+        panel.write(ci, "", "text")
+        for linea in r.codigo_ci.splitlines():
+            if linea.startswith("#"):
+                panel.write(ci, linea, "dim")
+            elif linea.endswith(":"):
+                panel.write(ci, linea, "warning")
+            else:
+                panel.write(ci, linea, "text")
+        self.statusBar().showMessage(f"Código TM generado: {ruta_tm}")
+        return r, ruta_tm
+
     def run_intermedio(self):
-        self.output_panel.write(self.output_panel.codigo_intermedio_output, "▶ Generando código intermedio…", "info")
+        import traceback
+        try:
+            self._detener_tm(silencioso=True)
+            r, _ = self._compilar_actual()
+            if r is None:
+                self.output_panel.clear_tm_code("No hay ningún archivo abierto.")
+            self._show_widget(self.output_panel.codigo_intermedio_output)
+        except Exception:
+            self.output_panel.clear_tm_code("Error interno al generar código (ver Errores).")
+            self.output_panel.errores_output.setPlainText(traceback.format_exc())
+            self._show_widget(self.output_panel.errores_output)
+
+    # ── Ejecución en la máquina TM ────────────────────────────────────────────
 
     def run_ejecucion(self):
-        self.output_panel.write(self.output_panel.ejecucion_output, "▶ Ejecutando…", "success")
+        """Compila el programa actual, carga el .tm generado en la TM y lo ejecuta."""
+        import traceback
+        panel = self.output_panel
+        consola = panel.ejecucion_output
+        try:
+            self._detener_tm(silencioso=True)
+            consola.clear()
+            r, ruta_tm = self._compilar_actual()
+            if r is None:
+                panel.write(consola, "No hay ningún archivo abierto.", "error")
+                self._show_widget(panel.ejecucion_tab)
+                return
+            if ruta_tm is None:
+                panel.write(consola, "✗ El programa tiene errores: no se generó código TM "
+                                     "y no se ejecuta nada. Ver pestaña Errores.", "error")
+                self._show_widget(panel.ejecucion_tab)
+                return
+
+            with open(ruta_tm, encoding="utf-8") as f:
+                texto_tm = f.read()
+            try:
+                self.tm = MaquinaTM(texto_tm, salida=self._salida_tm)
+            except ErrorCarga as ex:
+                panel.write(consola, f"✗ Error al cargar {ruta_tm}: {ex}", "error")
+                self._show_widget(panel.ejecucion_tab)
+                return
+
+            panel.write(consola, f"▶ Simulador TM · {ruta_tm}", "info")
+            panel.write(consola, "", "text")
+            panel.detener_btn.setEnabled(True)
+            self._run_id += 1
+            self._show_widget(panel.ejecucion_tab)
+            self._continuar_tm(self._run_id)
+        except Exception:
+            panel.write(consola, traceback.format_exc(), "error")
+            self._show_widget(panel.ejecucion_tab)
+
+    def _salida_tm(self, texto):
+        self.output_panel.write(self.output_panel.ejecucion_output, texto, "success", end="")
+
+    def _continuar_tm(self, run_id):
+        if self.tm is None or run_id != self._run_id:
+            return
+        panel = self.output_panel
+        estado = self.tm.ejecutar(PASOS_POR_TANDA)
+        if estado == OK:
+            if self.tm.pasos >= MAX_PASOS:
+                panel.write(panel.ejecucion_output,
+                            f"\n✗ Se detuvo tras {self.tm.pasos} instrucciones "
+                            f"(¿ciclo infinito?).", "error")
+                self._terminar_tm()
+            else:
+                QTimer.singleShot(0, lambda: self._continuar_tm(run_id))
+            return
+        if estado == ESPERA_ENTRADA:
+            tipo = self.tm.tipo_entrada()
+            panel.set_input_enabled(True, f"IN: ingrese un valor {tipo} ▸")
+            self.statusBar().showMessage(f"La TM espera un valor {tipo} (instrucción "
+                                         f"{'INF' if tipo == 'real' else 'IN'})")
+            return
+        ok = estado == 'HALT'
+        panel.write(panel.ejecucion_output, "", "text")
+        panel.write(panel.ejecucion_output,
+                    f"{'✓' if ok else '✗'} {MENSAJES[estado]} · "
+                    f"instrucciones ejecutadas: {self.tm.pasos}",
+                    "info" if ok else "error")
+        self._terminar_tm()
+
+    def _enviar_entrada(self):
+        if self.tm is None:
+            return
+        panel = self.output_panel
+        texto = panel.entrada_edit.text()
+        error = self.tm.dar_entrada(texto)
+        if error:
+            panel.write(panel.ejecucion_output, error, "error")
+            panel.entrada_edit.selectAll()
+            return
+        panel.write(panel.ejecucion_output, f"⟵ {texto.strip()}", "warning")
+        panel.entrada_edit.clear()
+        panel.set_input_enabled(False, "")
+        self._continuar_tm(self._run_id)
+
+    def _terminar_tm(self):
+        self.tm = None
+        self.output_panel.set_input_enabled(False, "")
+        self.output_panel.detener_btn.setEnabled(False)
+        self.statusBar().showMessage("Ejecución terminada")
+
+    def _detener_tm(self, silencioso=False):
+        if self.tm is None:
+            return
+        self._run_id += 1
+        if not silencioso:
+            self.output_panel.write(self.output_panel.ejecucion_output,
+                                    "\n■ Ejecución detenida por el usuario.", "warning")
+        self._terminar_tm()
 
     # ── Sidebar ───────────────────────────────────────────────────────────────
 

@@ -1,0 +1,19 @@
+main() {
+    int n, k, d, suma;
+    cin >> n;
+    k = 1;
+    while (k <= n) {
+        suma = 0;
+        d = 1;
+        while (d < k) {
+            if (k % d == 0) then
+                suma = suma + d;
+            end;
+            d++;
+        }
+        if (suma == k && k > 1) then
+            cout << "Perfecto: " << k;
+        end;
+        k++;
+    }
+}

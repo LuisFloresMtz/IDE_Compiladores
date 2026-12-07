@@ -1,0 +1,11 @@
+main() {
+    int n, i, suma;
+    cin >> n;
+    suma = 0;
+    i = 1;
+    do {
+        suma = suma + i ^ i;
+        i++;
+    } until (i > n);
+    cout << "Suma: " << suma;
+}

@@ -1,0 +1,30 @@
+main() {
+    float p1, p2, p3, p4, p5, precio, importe, total;
+    int clave, cant, b1, b2, b3, b4, b5;
+    cin >> p1; cin >> p2; cin >> p3; cin >> p4; cin >> p5;
+    b1 = 0; b2 = 0; b3 = 0; b4 = 0; b5 = 0;
+    total = 0;
+    cin >> clave;
+    cin >> cant;
+    while (clave != 0 - 1) {
+        if (clave == 1) then precio = p1; b1 = b1 + cant; else
+        if (clave == 2) then precio = p2; b2 = b2 + cant; else
+        if (clave == 3) then precio = p3; b3 = b3 + cant; else
+        if (clave == 4) then precio = p4; b4 = b4 + cant; else
+            precio = p5; b5 = b5 + cant;
+        end; end; end; end;
+        importe = precio * cant;
+        total = total + importe;
+        cout << "Clave: " << clave;
+        cout << "Cantidad: " << cant;
+        cout << "Importe: " << importe;
+        cin >> clave;
+        cin >> cant;
+    }
+    cout << "Boletos tipo 1: " << b1;
+    cout << "Boletos tipo 2: " << b2;
+    cout << "Boletos tipo 3: " << b3;
+    cout << "Boletos tipo 4: " << b4;
+    cout << "Boletos tipo 5: " << b5;
+    cout << "Recaudacion total: " << total;
+}

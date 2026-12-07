@@ -1,0 +1,12 @@
+main() {
+    int p, q, r;
+    cin >> p;
+    cin >> q;
+    if (p ^ 3 + q ^ 4 - 2 * p ^ 2 < 680) then
+        r = 1;
+    else
+        r = 0;
+    end;
+    cout << "Satisface=" << r;
+    cout << "Valor (A+B)^2/3 con A=p, B=q: " << (p + q) ^ 2 / 3;
+}
