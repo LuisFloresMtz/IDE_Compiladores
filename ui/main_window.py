@@ -1,4 +1,5 @@
-from PySide6.QtWidgets import QMainWindow, QLabel, QFileDialog, QMessageBox, QTabWidget
+from PySide6.QtWidgets import (QMainWindow, QLabel, QFileDialog, QMessageBox, QTabWidget,
+                               QDockWidget)
 from PySide6.QtCore import Qt, QTimer
 import os
 
@@ -110,6 +111,16 @@ class MainWindow(QMainWindow):
         self.setTabPosition(Qt.DockWidgetArea.RightDockWidgetArea,
                             QTabWidget.TabPosition.North)
         self.sem_panel.hide()    # oculto hasta el primer análisis semántico
+
+        # ── Panel derecho (código de tres direcciones) ────────────────────────
+        # Solo se muestra al ejecutar la fase intermedia; ocupa el lugar de los
+        # árboles. Las demás fases lo ocultan y vuelven a mostrar los árboles.
+        self.ci_panel = QDockWidget("Código intermedio de tres direcciones", self)
+        self.ci_panel.setObjectName("ci_panel")
+        self.ci_panel_output = self.output_panel._create_console()
+        self.ci_panel.setWidget(self.ci_panel_output)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.ci_panel)
+        self.ci_panel.hide()
 
         # ── Ejecución en la TM ────────────────────────────────────────────────
         self.tm = None
@@ -324,6 +335,7 @@ class MainWindow(QMainWindow):
 
             # ── 6) Panel derecho del árbol (gráfico, colapsable, auto-expandido) ─
             self.tree_panel.set_ast(ast, errores=sintacticos)
+            self.ci_panel.hide()
             self.tree_panel.show()
             self.tree_panel.raise_()
 
@@ -423,6 +435,7 @@ class MainWindow(QMainWindow):
             # ── 7) Paneles: AST original arriba, AST anotado abajo ───────────
             self.tree_panel.set_ast(ast, errores=sintacticos)
             self.sem_panel.set_arbol(resultado.arbol, errores=semanticos)
+            self.ci_panel.hide()
             self.tree_panel.show()
             self.sem_panel.show()
             self.sem_panel.raise_()
@@ -451,7 +464,7 @@ class MainWindow(QMainWindow):
         os.makedirs(carpeta, exist_ok=True)
         return os.path.join(carpeta, titulo)
 
-    def _compilar_actual(self):
+    def _compilar_actual(self, mostrar_arboles=True):
         """Compila el texto ACTUAL del editor (todas las fases). Actualiza
         árboles, tabla de símbolos, errores y las vistas de código.
         Devuelve (resultado, ruta_tm) o (None, None) si no hay editor."""
@@ -476,16 +489,21 @@ class MainWindow(QMainWindow):
         panel.set_symbol_table(r.semantico.tabla.filas())
         self.tree_panel.set_ast(r.ast, errores=r.sintacticos)
         self.sem_panel.set_arbol(r.semantico.arbol, errores=r.semanticos)
-        self.tree_panel.show()
-        self.sem_panel.show()
+        if mostrar_arboles:
+            self.ci_panel.hide()
+            self.tree_panel.show()
+            self.sem_panel.show()
 
-        ci = panel.tres_direcciones_output
-        ci.clear()
+        consolas_ci = (panel.tres_direcciones_output, self.ci_panel_output)
+        for ci in consolas_ci:
+            ci.clear()
         if not r.ok:
             n = len(err_lines)
             panel.clear_tm_code(f"✗ No se generó código TM: {n} error(es) en el análisis. "
                                 f"Ver pestaña Errores.")
-            panel.write(ci, f"✗ No se generó código: {n} error(es). Ver pestaña Errores.", "error")
+            for ci in consolas_ci:
+                panel.write(ci, f"✗ No se generó código: {n} error(es). Ver pestaña Errores.",
+                            "error")
             self.statusBar().showMessage("Compilación con errores: no se generó código")
             return r, None
 
@@ -500,16 +518,17 @@ class MainWindow(QMainWindow):
             instrucciones,
             f"✓ {os.path.basename(ruta_tm)} · {len(instrucciones)} instrucciones TM · "
             f"árbol validado sin errores · {ruta_tm}")
-        panel.write(ci, f"Código intermedio de tres direcciones · {ruta_ci}", "info")
-        panel.write(ci, "(salida didáctica: la TM ejecuta el archivo .tm, no este)", "dim")
-        panel.write(ci, "", "text")
-        for linea in r.codigo_ci.splitlines():
-            if linea.startswith("#"):
-                panel.write(ci, linea, "dim")
-            elif linea.endswith(":"):
-                panel.write(ci, linea, "warning")
-            else:
-                panel.write(ci, linea, "text")
+        for ci in consolas_ci:
+            panel.write(ci, f"Código intermedio de tres direcciones · {ruta_ci}", "info")
+            panel.write(ci, "(salida didáctica: la TM ejecuta el archivo .tm, no este)", "dim")
+            panel.write(ci, "", "text")
+            for linea in r.codigo_ci.splitlines():
+                if linea.startswith("#"):
+                    panel.write(ci, linea, "dim")
+                elif linea.endswith(":"):
+                    panel.write(ci, linea, "warning")
+                else:
+                    panel.write(ci, linea, "text")
         self.statusBar().showMessage(f"Código TM generado: {ruta_tm}")
         return r, ruta_tm
 
@@ -517,9 +536,17 @@ class MainWindow(QMainWindow):
         import traceback
         try:
             self._detener_tm(silencioso=True)
-            r, _ = self._compilar_actual()
+            r, _ = self._compilar_actual(mostrar_arboles=False)
             if r is None:
                 self.output_panel.clear_tm_code("No hay ningún archivo abierto.")
+            else:
+                # En la fase intermedia el lado derecho muestra el .ci en vez
+                # de los árboles (que siguen disponibles en las otras fases).
+                self.tree_panel.hide()
+                self.sem_panel.hide()
+                self.ci_panel.show()
+                self.ci_panel.raise_()
+                self.resizeDocks([self.ci_panel], [420], Qt.Orientation.Horizontal)
             self._show_widget(self.output_panel.codigo_intermedio_output)
         except Exception:
             self.output_panel.clear_tm_code("Error interno al generar código (ver Errores).")
