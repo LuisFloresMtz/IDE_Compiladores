@@ -1,0 +1,30 @@
+// Ejercicio 4 (repetitivo): clasificacion de ventas. Termina con -1
+main() {
+    float venta;
+    int bajas, medias, altas;
+    bajas = 0;
+    medias = 0;
+    altas = 0;
+    cout << "Venta (-1 para terminar): ";
+    cin >> venta;
+    while (venta != 0 - 1) {
+        if (venta < 0) then
+            cout << "Venta no valida: " << venta;
+        else
+            if (venta <= 200) then
+                bajas++;
+            else
+                if (venta < 400) then
+                    medias++;
+                else
+                    altas++;
+                end;
+            end;
+        end;
+        cout << "Venta (-1 para terminar): ";
+        cin >> venta;
+    }
+    cout << "Ventas de $200 o menos: " << bajas;
+    cout << "Ventas mayores a $200 y menores a $400: " << medias;
+    cout << "Ventas de $400 o mas: " << altas;
+}

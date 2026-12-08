@@ -1,0 +1,37 @@
+// Ejercicio 3 (selectivo): pago de un trabajador con horas extras
+main() {
+    float sueldo, extra, total;
+    int categoria, horas, precio;
+    cout << "Sueldo: ";
+    cin >> sueldo;
+    cout << "Categoria: ";
+    cin >> categoria;
+    cout << "Horas extras: ";
+    cin >> horas;
+
+    if (horas < 0) then
+        horas = 0;
+    end;
+    if (horas > 30) then
+        horas = 30;
+    end;
+
+    precio = 0;
+    if (categoria == 1) then
+        precio = 30;
+    end;
+    if (categoria == 2) then
+        precio = 38;
+    end;
+    if (categoria == 3) then
+        precio = 50;
+    end;
+    if (categoria == 4) then
+        precio = 70;
+    end;
+
+    extra = precio * horas;
+    total = sueldo + extra;
+    cout << "Pago por horas extras: " << extra;
+    cout << "Total a pagar: " << total;
+}

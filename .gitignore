@@ -212,3 +212,5 @@ __marimo__/
 salida/
 tests/ejercicios/*.tm
 tests/ejercicios/*.ci
+tests/grupo4/*.tm
+tests/grupo4/*.ci

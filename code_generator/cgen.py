@@ -129,6 +129,10 @@ class GeneradorTM:
             sim = self._dir(ident)
             e.emitComment(f"-> asignación  L{t.line}: {ident.value} = ...")
             self.genExp(expr)
+            if sim.tipo == 'float' and expr.dtype == 'int':
+                # La variable float debe guardar un real (se imprime 5.0, no 5)
+                e.emitRM('LDC', ac1, 1.0, 0, "int → float: 1.0")
+                e.emitRO('MUL', ac, ac, ac1, "int → float")
             e.emitRM('ST', ac, sim.direccion, gp, f"asignación: guardar en {ident.value}")
             e.emitComment("<- asignación")
 

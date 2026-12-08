@@ -25,7 +25,8 @@ Conversiones
   int en operación mixta con float → el operando int se promueve a float; en el
                  árbol anotado se marca con el atributo «int→float» (el árbol
                  conserva la misma forma que el AST original).
-  int asignado a variable float → compatible, se asigna tal cual (sin convertir).
+  int asignado a variable float → compatible; el árbol no se marca y el
+                 generador de código convierte el valor a real al guardarlo.
   float asignado a variable int → ERROR: se perdería la parte decimal.
   bool ↔ número  NO permitida.
 

@@ -1,0 +1,12 @@
+// Ejercicio 1 (secuencial): peso y longitud de un dinosaurio
+main() {
+    float libras, pies, kilos, metros;
+    cout << "Peso en libras: ";
+    cin >> libras;
+    cout << "Longitud en pies: ";
+    cin >> pies;
+    kilos = libras * 0.45359237;
+    metros = pies * 0.3048;
+    cout << "Peso en kilogramos: " << kilos;
+    cout << "Longitud en metros: " << metros;
+}

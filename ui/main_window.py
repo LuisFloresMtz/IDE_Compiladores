@@ -74,8 +74,6 @@ class MainWindow(QMainWindow):
         self.resize(1280, 760)
         self.setMinimumSize(800, 500)
 
-        self.current_file: str | None = None
-
         # ── Estilos globales ──────────────────────────────────────────────────
         self.setStyleSheet(MAIN_STYLE)
 
@@ -137,6 +135,18 @@ class MainWindow(QMainWindow):
 
     # ── Gestión de archivos ───────────────────────────────────────────────────
 
+    @property
+    def current_file(self) -> str | None:
+        """Ruta del archivo de la pestaña activa."""
+        editor = self.tabeditor.current_editor()
+        return editor.file_path if editor else None
+
+    @current_file.setter
+    def current_file(self, ruta: str | None):
+        editor = self.tabeditor.current_editor()
+        if editor:
+            editor.file_path = ruta
+
     def new_file(self):
         self.tabeditor.add_tab("Nuevo.txt")
         self.current_file = None
@@ -196,7 +206,6 @@ class MainWindow(QMainWindow):
 
     def close_file(self):
         self.tabeditor.close_tab(self.tabeditor.tabs.currentIndex())
-        self.current_file = None
 
     def _show_output(self, tab_index):
         self.output_panel.show()

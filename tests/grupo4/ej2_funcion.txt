@@ -1,0 +1,26 @@
+// Ejercicio 2 (selectivo): VAL segun NUM
+main() {
+    int num, v;
+    float val;
+    cout << "NUM: ";
+    cin >> num;
+    cout << "V: ";
+    cin >> v;
+    val = 0.0;
+    if (num == 1) then
+        val = 100.0 * v;
+    else
+        if (num == 2) then
+            val = 100.0 ^ v;
+        else
+            if (num == 3) then
+                if (v != 0) then
+                    val = 100.0 / v;
+                else
+                    cout << "No se puede dividir entre cero";
+                end;
+            end;
+        end;
+    end;
+    cout << "VAL = " << val;
+}

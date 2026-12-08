@@ -104,6 +104,7 @@ class TabEditor(QWidget):
         # ── Señales ───────────────────────────────────────────────────────────
         self.tabs.currentChanged.connect(self.change_tab)
         self.tabs.tabCloseRequested.connect(self.close_tab)
+        self.tabs.tabMoved.connect(self.move_tab)
 
         # ── Tab inicial ───────────────────────────────────────────────────────
         self.add_tab("Nuevo.txt")
@@ -135,6 +136,7 @@ class TabEditor(QWidget):
 
     def add_tab(self, filename: str):
         editor = CodeEditor()
+        editor.file_path = None     # ruta en disco del archivo de esta pestaña
         self.editors.append(editor)
 
         index = self.tabs.addTab(filename)
@@ -148,10 +150,16 @@ class TabEditor(QWidget):
         for i, editor in enumerate(self.editors):
             editor.setVisible(i == index)
 
+    def move_tab(self, origen: int, destino: int):
+        """Mantiene los editores en el mismo orden que las pestañas arrastradas."""
+        self.editors.insert(destino, self.editors.pop(origen))
+        self.change_tab(self.tabs.currentIndex())
+
     def close_tab(self, index: int):
         if len(self.editors) == 1:
             # No cerrar la última pestaña — limpiar en su lugar
             self.editors[0].clear()
+            self.editors[0].file_path = None
             self.tabs.setTabText(0, "Nuevo.txt")
             return
 
